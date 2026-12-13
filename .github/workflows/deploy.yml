@@ -165,7 +165,7 @@ jobs:
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          SSH_PORT: ${{ vars.SSH_PORT || '1017' }}
           APP_PORT: ${{ vars.APP_PORT || '8080' }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Application runtime config (Spring maps these onto application.properties keys)
