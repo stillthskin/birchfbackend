@@ -12,4 +12,7 @@ public interface UserRepository extends JpaRepository<User, BigDecimal> {
     @Override
     List<User> findAllById(Iterable<BigDecimal> bigDecimals);
     Optional<User> findByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
+    boolean existsByUsernameIgnoreCase(String username);
+    boolean existsByPhoneNumber(String phoneNumber);
 }

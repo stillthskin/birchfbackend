@@ -10,6 +10,9 @@ import com.birch.site.auth.service.AuthenticationService;
 import com.birch.site.otp.service.OtpService;
 import com.birch.site.user.User;
 import com.birch.site.user.UserRepository;
+import com.birch.site.user.UserService;
+import com.birch.site.user.dtos.CreateUserRequest;
+import com.birch.site.user.dtos.UserResponse;
 import com.birch.site.utills.models.ApiResponseWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -38,6 +41,7 @@ public class AuthController {
     private final AuthenticationService authenticationService;
     private final UserRepository userRepository;
     private final OtpService otpService;
+    private final UserService userService;
 
     @Operation(summary = "User login", description = "Authenticate user with email and password and return a JWT token")
     @ApiResponses(value = {
@@ -57,6 +61,20 @@ public class AuthController {
 
         }
 
+    }
+
+    @Operation(summary = "Register user",
+            description = "Self-registration. A temporary password is generated and emailed; the user must change it on first login.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "User registered, temporary password emailed", content = @Content(schema = @Schema(implementation = UserResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing fields or user already exists", content = @Content)
+    })
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponseWrapper<UserResponse>> register(@RequestBody CreateUserRequest request) {
+        User user = userService.createUserWithDefaultPassword(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponseWrapper.success("Registration successful. Check your email for your temporary password.",
+                        UserResponse.from(user)));
     }
 
     @Operation(summary = "Refresh token", description = "Generate a new access token using a valid refresh token")
