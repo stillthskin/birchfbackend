@@ -190,7 +190,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ vars.SSH_PORT || '1017' }}
-          APP_PORT: ${{ vars.APP_PORT || '8080' }}
+          APP_PORT: ${{ vars.APP_PORT || '8081' }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Application runtime config (Spring maps these onto application.properties keys)
           SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
