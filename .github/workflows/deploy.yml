@@ -124,6 +124,21 @@ jobs:
             exit 1
           fi
 
+          # The database port must be set explicitly in SPRING_DATASOURCE_URL:
+          # never let the driver fall back to the well-known PostgreSQL port.
+          db_port=$(printf '%s' "$SPRING_DATASOURCE_URL" \
+            | sed -nE 's#^jdbc:postgresql://[^/:?]+:([0-9]+)([/?].*)?$#\1#p')
+
+          if [ -z "$db_port" ]; then
+            echo "::error::SPRING_DATASOURCE_URL must include an explicit port (jdbc:postgresql://host:PORT/db)"
+            exit 1
+          fi
+
+          if [ "$db_port" = "5432" ]; then
+            echo "::error::SPRING_DATASOURCE_URL uses the default PostgreSQL port 5432; use the non-default port"
+            exit 1
+          fi
+
       - name: Set Docker image name
         run: |
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
@@ -156,8 +171,17 @@ jobs:
         run: |
           install -m 700 -d ~/.ssh
 
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          # Strip Windows line endings that break the key when pasted into a secret
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
+
+          # Fail early if the key is unreadable or passphrase-protected, and print
+          # its public fingerprint (safe to log) to compare with the server's authorized_keys
+          if ! ssh-keygen -y -P '' -f ~/.ssh/id_deploy > ~/.ssh/id_deploy.pub 2>/dev/null; then
+            echo "::error::SSH_KEY is not a valid private key, or it has a passphrase (BatchMode cannot use one)"
+            exit 1
+          fi
+          echo "Deploy key fingerprint: $(ssh-keygen -lf ~/.ssh/id_deploy.pub)"
 
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
@@ -186,6 +210,7 @@ jobs:
 
           SSH="ssh -i $HOME/.ssh/id_deploy \
             -p $SSH_PORT \
+            -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             -o BatchMode=yes \
             $SSH_USER@$SSH_HOST"
@@ -288,4 +313,4 @@ jobs:
 
       - name: Cleanup SSH key
         if: always()
-        run: rm -f ~/.ssh/id_deploy
+        run: rm -f ~/.ssh/id_deploy ~/.ssh/id_deploy.pub
