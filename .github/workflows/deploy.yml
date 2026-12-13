@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CONTAINER: birch
+  CONTAINER: birch-backend
   JAVA_VERSION: '21'
 
 jobs:
@@ -265,7 +265,8 @@ jobs:
           # Wait for health check
           ok=""
 
-          for i in $(seq 1 30); do
+          # Spring Boot needs up to ~1-2 min on a small droplet (start-period is 60s)
+          for i in $(seq 1 60); do
 
             status=$(docker inspect \
               -f '{{.State.Health.Status}}' \
@@ -276,7 +277,7 @@ jobs:
               break
             fi
 
-            sleep 2
+            sleep 3
           done
 
           # Rollback if deployment fails

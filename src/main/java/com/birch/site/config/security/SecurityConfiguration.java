@@ -27,6 +27,10 @@ public class SecurityConfiguration {
             "/api/auth/**",
             "/setup/**",
 
+            // Container health check (Docker HEALTHCHECK / deploy workflow)
+            "/actuator/health",
+            "/actuator/health/**",
+
             // Swagger UI and API Docs - Complete list
             "/api-docs",
             "/api-docs/**",
