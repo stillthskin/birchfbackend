@@ -283,7 +283,9 @@ jobs:
           # Rollback if deployment fails
           if [ -z "$ok" ]; then
 
-            echo "Deployment failed. Container logs:"
+            echo "Deployment failed. Last health check results:"
+            docker inspect -f '{{json .State.Health}}' "$CONTAINER" || true
+            echo "Container logs:"
             docker logs --tail 100 "$CONTAINER" || true
 
             docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
