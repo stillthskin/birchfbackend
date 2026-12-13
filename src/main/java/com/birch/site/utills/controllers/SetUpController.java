@@ -1,6 +1,7 @@
 package com.birch.site.utills.controllers;
 
 
+import com.birch.site.user.Role;
 import com.birch.site.user.User;
 import com.birch.site.user.UserRepository;
 import com.birch.site.user.UserStatus;
@@ -34,6 +35,7 @@ public class SetUpController implements CommandLineRunner {
                     .username("tech.dennis.kenda@gmail.com")
                     .phoneNumber("254703180140")
                     .password(passwordEncoder.encode("Pass123*"))
+                    .role(Role.SUPER_ADMIN)
                     .usrStatus(UserStatus.ACTIVE)
                     .createdDate(LocalDateTime.now())
                     .build();

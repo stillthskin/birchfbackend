@@ -65,6 +65,10 @@ public class JwtService {
 //            extraClaims.put("profiles", profileNames); // Changed from "roles" to "profiles"
 //            extraClaims.put("permissions", allPermissions);
 //            extraClaims.put("directPermissions", directPermissions); // Added for clarity
+            // Role as a one-element list: "profiles" is what extractRolesFromToken reads, "roles" is for the frontend.
+            var roleNames = user.getRole() == null ? java.util.List.<String>of() : java.util.List.of(user.getRole().name());
+            extraClaims.put("profiles", roleNames);
+            extraClaims.put("roles", roleNames);
             extraClaims.put("userId", user.getUsrId());
             extraClaims.put("changePassword", user.getChangePassword() != null ? user.getChangePassword() : false);
             extraClaims.put("isFirstTimeLogin", user.isFirstTimeLogin());

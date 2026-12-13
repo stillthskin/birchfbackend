@@ -1,0 +1,211 @@
+{
+  "info": {
+    "name": "Birch - Auth & Users",
+    "description": "Register, add user, update user (incl. role), login, and first-time password reset. Run Login first: it saves the access token into the {{accessToken}} collection variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8083/api"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Register user (public)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstname\": \"Jane\",\n  \"lastname\": \"Doe\",\n  \"email\": \"jane.doe@example.com\",\n  \"phoneNumber\": \"254700000001\"\n}"
+        },
+        "description": "Self-registration. No password in the body: a temporary one is emailed. username is optional and defaults to the email. Always creates a USER; the body has no role field."
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const res = pm.response.json();",
+              "pm.test('login succeeded', () => pm.expect(res.success).to.be.true);",
+              "if (res.success && res.data) {",
+              "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
+              "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+              "  pm.collectionVariables.set('userId', res.data.userId);",
+              "  if (res.data.fistTimeLogin || res.data.isFistTimeLogin) console.log('First-time login: call Reset password next.');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"jane.doe@example.com\",\n  \"password\": \"<password from email>\"\n}"
+        },
+        "description": "username is the email address. Always returns HTTP 200: check the success field in the body."
+      }
+    },
+    {
+      "name": "Reset password (first login)",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"newPassword\": \"MyNewPass123!\"\n}"
+        },
+        "description": "Sets a new password and clears firstTimeLogin. Revokes the current token, so log in again afterwards."
+      }
+    },
+    {
+      "name": "Add user (ADMIN / SUPER_ADMIN)",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstname\": \"John\",\n  \"lastname\": \"Smith\",\n  \"email\": \"john.smith@example.com\",\n  \"phoneNumber\": \"254700000002\",\n  \"username\": \"jsmith\",\n  \"role\": \"APPROVER_1\"\n}"
+        },
+        "description": "Log in as ADMIN or SUPER_ADMIN first (the seeded super admin from SetUpController works). role is one of USER, APPROVER_1, APPROVER_2, ADMIN, SUPER_ADMIN and defaults to USER. ADMIN may assign USER, APPROVER_1, APPROVER_2; SUPER_ADMIN may assign any. Other callers get 403. The new user gets a temporary password by email."
+      }
+    },
+    {
+      "name": "Update user / change role (ADMIN / SUPER_ADMIN)",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"APPROVER_2\"\n}"
+        },
+        "description": "Set the userId collection variable to the user to edit. All fields are optional (firstname, lastname, phoneNumber, username, role); only those sent change. Email cannot be changed. ADMIN may edit users who are USER, APPROVER_1 or APPROVER_2 and assign only those roles; SUPER_ADMIN may edit anyone and assign any role. Nobody can change their own role. Other callers get 403."
+      }
+    },
+    {
+      "name": "Refresh token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const res = pm.response.json();",
+              "if (res.success && res.data) pm.collectionVariables.set('accessToken', res.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{refreshToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/auth/refresh-token"
+      }
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/auth/logout/{{userId}}"
+      }
+    }
+  ]
+}

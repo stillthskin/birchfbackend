@@ -2,10 +2,13 @@ package com.birch.site.user;
 
 import com.birch.site.config.rabbitmq.RabbitMqPublisher;
 import com.birch.site.user.dtos.CreateUserRequest;
+import com.birch.site.user.dtos.RegisterRequest;
+import com.birch.site.user.dtos.UpdateUserRequest;
 import com.birch.site.utills.models.WelcomeEmailTemplateDto;
 import com.birch.site.utills.services.UtilsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,13 +39,87 @@ public class UserService {
         return repo.findByEmail(email).orElseThrow();
     }
 
+    /** Self-registration: always creates a USER; the request carries no role. */
+    @Transactional
+    public User register(RegisterRequest request) {
+        return createUserWithDefaultPassword(CreateUserRequest.builder()
+                .firstname(request.getFirstname())
+                .lastname(request.getLastname())
+                .email(request.getEmail())
+                .phoneNumber(request.getPhoneNumber())
+                .username(request.getUsername())
+                .build(), Role.USER);
+    }
+
     /**
-     * Creates a user with a generated temporary password and emails it to them.
-     * Used by both self-registration and admin "add user": they behave identically.
-     * The user must change the password on first login (firstTimeLogin = true).
+     * Add user by a logged-in admin. SUPER_ADMIN may assign any role;
+     * ADMIN may assign USER, APPROVER_1 and APPROVER_2.
      */
     @Transactional
-    public User createUserWithDefaultPassword(CreateUserRequest request) {
+    public User addUser(CreateUserRequest request, User creator) {
+        Role role = Role.parse(request.getRole());
+        if (creator.getRole() == null || !creator.getRole().canAssign(role)) {
+            throw new AccessDeniedException("You are not allowed to create users with role " + role);
+        }
+        return createUserWithDefaultPassword(request, role);
+    }
+
+    /**
+     * Update user by a logged-in admin. Only the fields sent are changed.
+     * The editor must be allowed to assign both the user's current role and any new role,
+     * so an ADMIN cannot edit an ADMIN or SUPER_ADMIN, nor promote anyone to those roles.
+     * Nobody can change their own role.
+     */
+    @Transactional
+    public User updateUser(Long userId, UpdateUserRequest request, User editor) {
+        User user = findById(BigDecimal.valueOf(userId));
+        Role editorRole = editor.getRole();
+        if (editorRole == null || !editorRole.canAssign(user.getRole())) {
+            throw new AccessDeniedException("You are not allowed to edit users with role " + user.getRole());
+        }
+
+        if (!isBlank(request.getRole())) {
+            Role newRole = Role.parse(request.getRole());
+            if (newRole != user.getRole()) {
+                if (user.getUsrId().equals(editor.getUsrId())) {
+                    throw new AccessDeniedException("You cannot change your own role");
+                }
+                if (!editorRole.canAssign(newRole)) {
+                    throw new AccessDeniedException("You are not allowed to assign role " + newRole);
+                }
+                log.info("User {} changed role of user {} from {} to {}", editor.getUsrId(), user.getUsrId(), user.getRole(), newRole);
+                user.setRole(newRole);
+            }
+        }
+        if (!isBlank(request.getFirstname())) {
+            user.setFirstname(request.getFirstname().trim());
+        }
+        if (!isBlank(request.getLastname())) {
+            user.setLastname(request.getLastname().trim());
+        }
+        if (!isBlank(request.getUsername())) {
+            String username = request.getUsername().trim();
+            if (!username.equalsIgnoreCase(user.getUsername()) && repo.existsByUsernameIgnoreCase(username)) {
+                throw new IllegalArgumentException("A user with this username already exists");
+            }
+            user.setUsername(username);
+        }
+        if (!isBlank(request.getPhoneNumber())) {
+            String phoneNumber = request.getPhoneNumber().trim();
+            if (!phoneNumber.equals(user.getPhoneNumber()) && repo.existsByPhoneNumber(phoneNumber)) {
+                throw new IllegalArgumentException("A user with this phone number already exists");
+            }
+            user.setPhoneNumber(phoneNumber);
+        }
+        return repo.save(user);
+    }
+
+    /**
+     * Creates a user with a generated temporary password and emails it to them.
+     * The user must change the password on first login (firstTimeLogin = true).
+     * Callers must run inside a transaction so a failed email publish rolls back the user.
+     */
+    private User createUserWithDefaultPassword(CreateUserRequest request, Role role) {
         String firstname = required(request.getFirstname(), "First name");
         String lastname = required(request.getLastname(), "Last name");
         String email = required(request.getEmail(), "Email").toLowerCase();
@@ -70,6 +147,7 @@ public class UserService {
                 .email(email)
                 .username(username)
                 .phoneNumber(phoneNumber)
+                .role(role)
                 .password(passwordEncoder.encode(tempPassword))
                 .usrStatus(UserStatus.ACTIVE)
                 .firstTimeLogin(true)
@@ -88,7 +166,7 @@ public class UserService {
                         .build(),
                 WELCOME_EMAIL_QUEUE);
 
-        log.info("Created user {} and queued welcome email with temporary password", user.getUsrId());
+        log.info("Created user {} with role {} and queued welcome email with temporary password", user.getUsrId(), role);
         return user;
     }
 

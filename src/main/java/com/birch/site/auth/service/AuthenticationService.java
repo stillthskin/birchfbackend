@@ -119,6 +119,8 @@ public class AuthenticationService {
                     .username(user.getUsername())
                     .isFistTimeLogin(user.isFirstTimeLogin())
                     .firstName(user.getFirstname())
+                    .lastName(user.getLastname())
+                    .roles(user.getRole() == null ? java.util.Set.of() : java.util.Set.of(user.getRole().name()))
                     .userPhoneNumber(user.getPhoneNumber())
                     .message("Authentication Successful")
                     .success(true)

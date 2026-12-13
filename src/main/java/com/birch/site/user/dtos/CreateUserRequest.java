@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Payload shared by self-registration (/auth/register) and admin "add user" (/users).
+ * Admin "add user" payload (/users). Self-registration uses {@link RegisterRequest}, which has no role.
  * No password is accepted: a temporary one is generated and emailed to the user.
  */
 @Data
@@ -20,4 +20,6 @@ public class CreateUserRequest {
     private String phoneNumber;
     /** Optional; defaults to the email address (login uses email). */
     private String username;
+    /** Optional; defaults to USER. One of USER, APPROVER_1, APPROVER_2, ADMIN, SUPER_ADMIN. */
+    private String role;
 }

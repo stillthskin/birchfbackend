@@ -1,0 +1,291 @@
+name: Spring Boot CI/CD
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: springboot-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CONTAINER: birch
+  JAVA_VERSION: '21'
+
+jobs:
+
+  # -----------------------------------------
+  # BUILD AND TEST
+  # -----------------------------------------
+  build:
+    name: Build Spring Boot Application
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Build application
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean package
+
+      - name: Prepare JAR
+        run: |
+          JAR=$(find target -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-javadoc.jar' | head -n 1)
+
+          if [ -z "$JAR" ]; then
+            echo "::error::Spring Boot JAR not found"
+            exit 1
+          fi
+
+          cp "$JAR" target/app.jar
+
+      - name: Upload application JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: springboot-jar
+          path: target/app.jar
+          retention-days: 7
+
+  # -----------------------------------------
+  # DOCKER BUILD AND DEPLOY
+  # -----------------------------------------
+  deploy:
+    name: Deploy to Production
+    needs: build
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    environment: production
+
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Download application JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: springboot-jar
+          path: target
+
+      - name: Check deployment secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
+          SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
+          SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
+          SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
+          SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
+          SPRING_RABBITMQ_HOST: ${{ secrets.SPRING_RABBITMQ_HOST }}
+          SPRING_RABBITMQ_USERNAME: ${{ secrets.SPRING_RABBITMQ_USERNAME }}
+          SPRING_RABBITMQ_PASSWORD: ${{ secrets.SPRING_RABBITMQ_PASSWORD }}
+          APPLICATION_SECURITY_JWT_SECRETKEY: ${{ secrets.APPLICATION_SECURITY_JWT_SECRETKEY }}
+        run: |
+          missing=""
+
+          for v in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS \
+                   SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD \
+                   SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD \
+                   SPRING_RABBITMQ_HOST SPRING_RABBITMQ_USERNAME SPRING_RABBITMQ_PASSWORD \
+                   APPLICATION_SECURITY_JWT_SECRETKEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing"
+            exit 1
+          fi
+
+      - name: Set Docker image name
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Setup SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy on server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          APP_PORT: ${{ vars.APP_PORT || '8080' }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Application runtime config (Spring maps these onto application.properties keys)
+          SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
+          SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
+          SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
+          SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
+          SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
+          SPRING_RABBITMQ_HOST: ${{ secrets.SPRING_RABBITMQ_HOST }}
+          SPRING_RABBITMQ_USERNAME: ${{ secrets.SPRING_RABBITMQ_USERNAME }}
+          SPRING_RABBITMQ_PASSWORD: ${{ secrets.SPRING_RABBITMQ_PASSWORD }}
+          APPLICATION_SECURITY_JWT_SECRETKEY: ${{ secrets.APPLICATION_SECURITY_JWT_SECRETKEY }}
+          # Non-secret settings (Settings -> Variables), with safe defaults
+          SPRING_RABBITMQ_PORT: ${{ vars.SPRING_RABBITMQ_PORT || '5672' }}
+          SPRING_JPA_HIBERNATE_DDL_AUTO: ${{ vars.DDL_AUTO || 'update' }}
+          JAVA_OPTS: ${{ vars.JAVA_OPTS || '-XX:MaxRAMPercentage=75' }}
+        run: |
+
+          SSH="ssh -i $HOME/.ssh/id_deploy \
+            -p $SSH_PORT \
+            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes \
+            $SSH_USER@$SSH_HOST"
+
+          # Build the container env file locally (never echoed to logs)
+          umask 077
+          {
+            for v in SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD \
+                     SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD \
+                     SPRING_RABBITMQ_HOST SPRING_RABBITMQ_PORT SPRING_RABBITMQ_USERNAME SPRING_RABBITMQ_PASSWORD \
+                     APPLICATION_SECURITY_JWT_SECRETKEY SPRING_JPA_HIBERNATE_DDL_AUTO JAVA_OPTS; do
+              printf '%s=%s\n' "$v" "${!v}"
+            done
+          } > "$RUNNER_TEMP/app.env"
+
+          # Copy it to the server, readable only by the deploy user
+          $SSH "umask 077 && mkdir -p ~/.config/$CONTAINER && cat > ~/.config/$CONTAINER/app.env" \
+            < "$RUNNER_TEMP/app.env"
+          rm -f "$RUNNER_TEMP/app.env"
+
+          # Login to GHCR on the server
+          printf '%s' "$REGISTRY_TOKEN" | \
+            $SSH "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+
+          # Deploy
+          $SSH "IMAGE='${IMAGE}:${{ github.sha }}' \
+            APP_PORT='$APP_PORT' \
+            CONTAINER='$CONTAINER' bash -s" <<'REMOTE'
+
+          set -euo pipefail
+
+          ENV_FILE="$HOME/.config/$CONTAINER/app.env"
+
+          echo "Pulling new image: $IMAGE"
+          docker pull "$IMAGE"
+
+          # Remember previous version
+          prev=$(docker inspect -f '{{.Config.Image}}' \
+            "$CONTAINER" 2>/dev/null || true)
+
+          # Stop old container
+          docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+          # Start new container
+          docker run -d \
+            --name "$CONTAINER" \
+            --restart unless-stopped \
+            --env-file "$ENV_FILE" \
+            -p "127.0.0.1:$APP_PORT:8080" \
+            "$IMAGE" >/dev/null
+
+          # Wait for health check
+          ok=""
+
+          for i in $(seq 1 30); do
+
+            status=$(docker inspect \
+              -f '{{.State.Health.Status}}' \
+              "$CONTAINER" 2>/dev/null || echo starting)
+
+            if [ "$status" = "healthy" ]; then
+              ok=1
+              break
+            fi
+
+            sleep 2
+          done
+
+          # Rollback if deployment fails
+          if [ -z "$ok" ]; then
+
+            echo "Deployment failed. Container logs:"
+            docker logs --tail 100 "$CONTAINER" || true
+
+            docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+            if [ -n "$prev" ]; then
+
+              echo "Rolling back to $prev"
+
+              docker run -d \
+                --name "$CONTAINER" \
+                --restart unless-stopped \
+                --env-file "$ENV_FILE" \
+                -p "127.0.0.1:$APP_PORT:8080" \
+                "$prev" >/dev/null
+
+            fi
+
+            exit 1
+          fi
+
+          echo "Deployment successful: $IMAGE"
+
+          docker image prune -f >/dev/null
+
+          docker logout ghcr.io >/dev/null 2>&1 || true
+
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

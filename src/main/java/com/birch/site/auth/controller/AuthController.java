@@ -11,7 +11,7 @@ import com.birch.site.otp.service.OtpService;
 import com.birch.site.user.User;
 import com.birch.site.user.UserRepository;
 import com.birch.site.user.UserService;
-import com.birch.site.user.dtos.CreateUserRequest;
+import com.birch.site.user.dtos.RegisterRequest;
 import com.birch.site.user.dtos.UserResponse;
 import com.birch.site.utills.models.ApiResponseWrapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -50,7 +50,6 @@ public class AuthController {
     })
     @PostMapping("/login")
     public ResponseEntity<ApiResponseWrapper<AuthenticationResponse>> login(@RequestBody AuthenticationRequest authenticationRequest) throws IOException {
-        //log.info("Login Request--->: {}", authenticationRequest);
         var response = authenticationService.authenticate(authenticationRequest);
 
         if (response.isSuccess()) {
@@ -64,14 +63,14 @@ public class AuthController {
     }
 
     @Operation(summary = "Register user",
-            description = "Self-registration. A temporary password is generated and emailed; the user must change it on first login.")
+            description = "Self-registration. The user always gets the USER role; no role is accepted. A temporary password is generated and emailed; the user must change it on first login.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "User registered, temporary password emailed", content = @Content(schema = @Schema(implementation = UserResponse.class))),
             @ApiResponse(responseCode = "400", description = "Missing fields or user already exists", content = @Content)
     })
     @PostMapping("/register")
-    public ResponseEntity<ApiResponseWrapper<UserResponse>> register(@RequestBody CreateUserRequest request) {
-        User user = userService.createUserWithDefaultPassword(request);
+    public ResponseEntity<ApiResponseWrapper<UserResponse>> register(@RequestBody RegisterRequest request) {
+        User user = userService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseWrapper.success("Registration successful. Check your email for your temporary password.",
                         UserResponse.from(user)));

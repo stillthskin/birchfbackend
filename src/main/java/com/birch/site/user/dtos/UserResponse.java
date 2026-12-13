@@ -1,5 +1,6 @@
 package com.birch.site.user.dtos;
 
+import com.birch.site.user.Role;
 import com.birch.site.user.User;
 import com.birch.site.user.UserStatus;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ public class UserResponse {
     private String username;
     private String email;
     private String phoneNumber;
+    private Role role;
     private UserStatus status;
     private boolean firstTimeLogin;
     private LocalDateTime createdDate;
@@ -32,6 +34,7 @@ public class UserResponse {
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .phoneNumber(user.getPhoneNumber())
+                .role(user.getRole())
                 .status(user.getUsrStatus())
                 .firstTimeLogin(user.isFirstTimeLogin())
                 .createdDate(user.getCreatedDate())
