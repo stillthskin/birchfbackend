@@ -43,4 +43,23 @@ public class Contribution {
     /** Payment reference, e.g. the M-Pesa receipt number. */
     @Column(length = 40, unique = true)
     private String ref;
+
+    /** Admin who recorded it by hand (null when created by a payment callback). */
+    private Long recordedBy;
+
+    private java.time.LocalDateTime recordedAt;
+
+    /** Where it came from: MANUAL (admin form), STATEMENT (bank statement import) or PAYMENT (payment callback). */
+    @Column(length = 20)
+    private String source;
+
+    /** The bank's own reference when it differs from ref (ref holds the M-Pesa code when there is one). */
+    @Column(length = 60, unique = true)
+    private String bankRef;
+
+    /** The statement import this row came from, if any. */
+    private Long importId;
+
+    @Column(length = 300)
+    private String narrative;
 }

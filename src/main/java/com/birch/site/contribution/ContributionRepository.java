@@ -12,6 +12,21 @@ public interface ContributionRepository extends JpaRepository<Contribution, Long
 
     List<Contribution> findByUserIdOrderByDateDesc(Long userId);
 
+    List<Contribution> findTop50ByOrderByIdDesc();
+
+    boolean existsByRefIgnoreCase(String ref);
+
+    boolean existsByBankRefIgnoreCase(String bankRef);
+
+    /** True if this reference is already used, as an M-Pesa code or as a bank reference. */
+    default boolean referenceUsed(String ref) {
+        return ref != null && !ref.isBlank() && (existsByRefIgnoreCase(ref.trim()) || existsByBankRefIgnoreCase(ref.trim()));
+    }
+
+    List<Contribution> findByUserIdAndPeriodBetweenOrderByDateAscIdAsc(Long userId, String fromPeriod, String toPeriod);
+
+    boolean existsByUserIdAndPeriodAndType(Long userId, String period, ContributionType type);
+
     @Query("select coalesce(sum(c.amount), 0) from Contribution c where c.userId = :userId")
     BigDecimal savingsOf(@Param("userId") Long userId);
 

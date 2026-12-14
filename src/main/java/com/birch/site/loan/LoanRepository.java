@@ -12,6 +12,8 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
 
     List<Loan> findAllByOrderByCreatedAtDesc();
 
+    List<Loan> findByApplicantIdOrderByCreatedAtDesc(Long applicantId);
+
     @Query("select distinct l from Loan l left join l.guarantors g "
             + "where l.applicantId = :userId or g.userId = :userId order by l.createdAt desc")
     List<Loan> findVisibleTo(@Param("userId") Long userId);
