@@ -205,7 +205,7 @@ jobs:
           # Non-secret settings (Settings -> Variables), with safe defaults
           SPRING_RABBITMQ_PORT: ${{ vars.SPRING_RABBITMQ_PORT || '5672' }}
           SPRING_JPA_HIBERNATE_DDL_AUTO: ${{ vars.DDL_AUTO || 'update' }}
-          JAVA_OPTS: ${{ vars.JAVA_OPTS || '-XX:MaxRAMPercentage=75' }}
+          JAVA_OPTS: ${{ vars.JAVA_OPTS || '-Xmx256m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError' }}
         run: |
 
           SSH="ssh -i $HOME/.ssh/id_deploy \
@@ -282,8 +282,9 @@ jobs:
           # Wait for health check
           ok=""
 
-          # Spring Boot takes ~2.5 min on the droplet; allow up to ~6 min
-          for i in $(seq 1 120); do
+          # Spring Boot takes ~2.5 min on the droplet; wait ~7 min, longer than
+          # the Dockerfile HEALTHCHECK window (360s start-period + 3x10s retries)
+          for i in $(seq 1 140); do
 
             status=$(docker inspect \
               -f '{{.State.Health.Status}}' \
