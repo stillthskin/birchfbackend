@@ -27,6 +27,11 @@ public class SecurityConfiguration {
             "/api/auth/**",
             "/setup/**",
 
+            // Public page: news, events, images. Paths here are relative to the /api context path.
+            "/public/**",
+            // Let Spring's error page through, so a missing route answers 404 instead of 403.
+            "/error",
+
             // Container health check (Docker HEALTHCHECK / deploy workflow)
             "/actuator/health",
             "/actuator/health/**",
