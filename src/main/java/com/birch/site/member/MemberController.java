@@ -2,6 +2,7 @@ package com.birch.site.member;
 
 import com.birch.site.contribution.ContributionRepository;
 import com.birch.site.loan.LoanService;
+import com.birch.site.user.MemberNumber;
 import com.birch.site.user.User;
 import com.birch.site.user.UserRepository;
 import com.birch.site.user.UserStatus;
@@ -28,7 +29,7 @@ public class MemberController {
     private final ContributionRepository contributions;
     private final LoanService loanService;
 
-    @Operation(summary = "Members who can guarantee", description = "All active users except the caller: { id, name, savings, guaranteed }.")
+    @Operation(summary = "Members who can guarantee", description = "All active users except the caller: { id, memberNo, name, savings, guaranteed }.")
     @GetMapping("/members")
     public ResponseEntity<ApiResponseWrapper<List<Map<String, Object>>>> members(@AuthenticationPrincipal User me) {
         Map<Long, BigDecimal> savings = contributions.savingsByUser().stream()
@@ -39,6 +40,7 @@ public class MemberController {
                 .sorted(Comparator.comparing(User::getFirstname, String.CASE_INSENSITIVE_ORDER))
                 .map(u -> Map.<String, Object>of(
                         "id", u.getUsrId(),
+                        "memberNo", MemberNumber.of(u),
                         "name", (u.getFirstname() + " " + u.getLastname()).trim(),
                         "savings", savings.getOrDefault(u.getUsrId(), BigDecimal.ZERO),
                         "guaranteed", guaranteed.getOrDefault(u.getUsrId(), BigDecimal.ZERO)))

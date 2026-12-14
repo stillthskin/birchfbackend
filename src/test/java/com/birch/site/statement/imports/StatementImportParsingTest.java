@@ -1,5 +1,6 @@
 package com.birch.site.statement.imports;
 
+import com.birch.site.user.MemberNumber;
 import com.birch.site.user.User;
 import org.junit.jupiter.api.Test;
 
@@ -14,14 +15,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class StatementImportParsingTest {
 
     private static User u(long id, String first, String last, String phone) {
-        return User.builder().usrId(id).firstname(first).lastname(last).phoneNumber(phone).email(first + "@x.test").username(first).password("x").build();
+        return u(id, id, first, last, phone);
+    }
+
+    private static User u(long id, long memberNumber, String first, String last, String phone) {
+        return User.builder().usrId(id).memberNo(MemberNumber.format(memberNumber)).firstname(first).lastname(last).phoneNumber(phone).email(first + "@x.test").username(first).password("x").build();
     }
 
     private final MemberMatcher matcher = new MemberMatcher(List.of(
             u(12, "Jane", "Wanjiku", "254712345678"),
             u(15, "Peter", "Otieno", "0722111222"),
             u(16, "Peter", "Kamau", "0733000111"),
-            u(20, "Amina", "Hassan", "0700444555")));
+            u(20, "Amina", "Hassan", "0700444555"),
+            u(41, 3, "Gladys", "Kipkechem", "0700999888")));
+
+    @Test
+    void memberNumberIsTheStoredOneNotTheUserId() {
+        assertEquals(41L, matcher.match("MPESA DEPOSIT BIR00003").userId());
+        assertEquals(41L, matcher.match("MEM 3 contribution").userId());
+        assertNull(matcher.match("BIR00041").userId());
+    }
 
     @Test
     void parsesBankCsvWithPreambleAndSkipsDebits() throws Exception {

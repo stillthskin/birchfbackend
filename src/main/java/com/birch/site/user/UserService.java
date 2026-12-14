@@ -142,6 +142,7 @@ public class UserService {
         String tempPassword = utilsService.generate10CharPasswordStream();
 
         User user = repo.save(User.builder()
+                .memberNo(role == Role.USER ? MemberNumber.format(repo.maxMemberNumber() + 1) : null)
                 .firstname(firstname)
                 .lastname(lastname)
                 .email(email)

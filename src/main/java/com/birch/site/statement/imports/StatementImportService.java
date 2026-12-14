@@ -90,9 +90,9 @@ public class StatementImportService {
             m.put("narrative", r.narrative());
             m.put("userId", match.userId());
             m.put("memberName", match.userId() == null ? null : fullName(byId.get(match.userId())));
-            m.put("memberNo", match.userId() == null ? null : MemberNumber.of(match.userId()));
+            m.put("memberNo", match.userId() == null ? null : MemberNumber.of(byId.get(match.userId())));
             m.put("matchedBy", match.by());
-            m.put("candidates", match.candidates().stream().map(id -> Map.of("id", id, "name", fullName(byId.get(id)), "memberNo", MemberNumber.of(id))).toList());
+            m.put("candidates", match.candidates().stream().map(id -> Map.of("id", id, "name", fullName(byId.get(id)), "memberNo", MemberNumber.of(byId.get(id)))).toList());
             m.put("status", status);
             m.put("reason", reason);
             m.put("type", type);

@@ -47,6 +47,7 @@ public class AdminUserController {
                 .map(u -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", u.getUsrId());
+                    m.put("memberNo", u.getMemberNo());
                     m.put("name", (u.getFirstname() + " " + u.getLastname()).trim());
                     m.put("email", u.getEmail());
                     m.put("phone", u.getPhoneNumber());

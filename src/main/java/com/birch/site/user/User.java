@@ -49,6 +49,10 @@ public class User implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long usrId;
 
+    /** The welfare's own member number, e.g. "BIR00012" for member 12. Unique; null for staff accounts that are not members. */
+    @Column(unique = true, length = 12)
+    private String memberNo;
+
     @Column(nullable = false)
     private String firstname;
 

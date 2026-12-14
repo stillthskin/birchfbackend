@@ -70,6 +70,7 @@ public class JwtService {
             extraClaims.put("profiles", roleNames);
             extraClaims.put("roles", roleNames);
             extraClaims.put("userId", user.getUsrId());
+            extraClaims.put("memberNo", user.getMemberNo());
             extraClaims.put("changePassword", user.getChangePassword() != null ? user.getChangePassword() : false);
             extraClaims.put("isFirstTimeLogin", user.isFirstTimeLogin());
             extraClaims.put("userStatus", user.getUsrStatus() != null ? user.getUsrStatus().name() : null);

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 /**
  * Finds which member a statement line belongs to, using regular expressions on the line's text.
  * Signals, strongest first; the first one that points to exactly one active member wins:
- * 1. member number (BIR00012), 2. member id written as "ID 12", "MEM 12", "#12",
+ * 1. member number (BIR00012), 2. member number written as "ID 12", "MEM 12", "#12",
  * 3. phone number (full, or masked as M-Pesa shows it: 0722***123), 4. first and last name.
  * If a signal points to more than one member, the line is ambiguous and the admin picks.
  */
@@ -26,12 +26,16 @@ public final class MemberMatcher {
     private static final Pattern MASKED_PHONE = Pattern.compile("(?:\\+?254|\\b0)([17]\\d{1,2})[*xX•]{3,}(\\d{2,3})\\b");
 
     private final Map<Long, User> byId = new HashMap<>();
+    /** Member number (12 for "BIR00012") -> user id. */
+    private final Map<Long, Long> byMemberNumber = new HashMap<>();
     private final Map<Long, String> phone9 = new HashMap<>();
     private final Map<Long, List<Pattern>> nameParts = new HashMap<>();
 
     public MemberMatcher(Collection<User> activeMembers) {
         for (User u : activeMembers) {
             byId.put(u.getUsrId(), u);
+            Long no = MemberNumber.numberOf(u.getMemberNo());
+            if (no != null) byMemberNumber.put(no, u.getUsrId());
             String p = last9(u.getPhoneNumber());
             if (p != null) phone9.put(u.getUsrId(), p);
             List<Pattern> parts = new ArrayList<>();
@@ -46,9 +50,9 @@ public final class MemberMatcher {
         if (text == null || text.isBlank()) return Match.none();
         String up = text.toUpperCase(Locale.ROOT);
 
-        Match m = decide(idsFrom(MemberNumber.IN_TEXT.matcher(up)), "member number");
+        Match m = decide(usersFrom(MemberNumber.IN_TEXT.matcher(up)), "member number");
         if (m != null) return m;
-        m = decide(idsFrom(MEMBER_ID.matcher(up)), "member id");
+        m = decide(usersFrom(MEMBER_ID.matcher(up)), "member number");
         if (m != null) return m;
 
         Set<Long> phones = new LinkedHashSet<>();
@@ -79,10 +83,14 @@ public final class MemberMatcher {
         return new Match(null, by, List.copyOf(ids));
     }
 
-    private static Set<Long> idsFrom(Matcher m) {
+    /** The users whose member numbers appear in the text. */
+    private Set<Long> usersFrom(Matcher m) {
         Set<Long> ids = new LinkedHashSet<>();
         while (m.find()) {
-            try { ids.add(Long.parseLong(m.group(1))); } catch (NumberFormatException ignored) { }
+            try {
+                Long id = byMemberNumber.get(Long.parseLong(m.group(1)));
+                if (id != null) ids.add(id);
+            } catch (NumberFormatException ignored) { }
         }
         return ids;
     }

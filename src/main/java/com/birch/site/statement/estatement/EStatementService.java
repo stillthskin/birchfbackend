@@ -54,7 +54,7 @@ public class EStatementService {
 
     public record Issued(byte[] pdf, IssuedStatement record) {
         public String fileName(User u) {
-            return "statement-" + MemberNumber.of(u.getUsrId()) + "-" + record.getFromPeriod() + "-to-" + record.getToPeriod() + ".pdf";
+            return "statement-" + MemberNumber.of(u) + "-" + record.getFromPeriod() + "-to-" + record.getToPeriod() + ".pdf";
         }
     }
 
@@ -70,7 +70,7 @@ public class EStatementService {
         String code = newCode();
         LocalDateTime at = LocalDateTime.now();
         byte[] pdf = StatementPdf.render(new StatementPdf.Data(orgName, code, verifyUrl(code),
-                (nz(member.getFirstname()) + " " + nz(member.getLastname())).trim(), MemberNumber.of(member.getUsrId()),
+                (nz(member.getFirstname()) + " " + nz(member.getLastname())).trim(), MemberNumber.of(member),
                 member.getPhoneNumber(), member.getEmail(), f, t, at, list,
                 loans.findByApplicantIdOrderByCreatedAtDesc(member.getUsrId()),
                 loanService.guaranteedByUser().getOrDefault(member.getUsrId(), BigDecimal.ZERO)));
@@ -119,7 +119,7 @@ public class EStatementService {
         m.put("code", s.getCode());
         m.put("orgName", orgName);
         m.put("memberName", u == null ? "Former member" : (nz(u.getFirstname()) + " " + nz(u.getLastname())).trim());
-        m.put("memberNo", MemberNumber.of(s.getUserId()));
+        m.put("memberNo", MemberNumber.of(u));
         m.put("from", s.getFromPeriod());
         m.put("to", s.getToPeriod());
         m.put("monthlyTotal", s.getMonthlyTotal());
