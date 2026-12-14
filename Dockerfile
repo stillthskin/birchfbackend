@@ -26,8 +26,8 @@ EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
 
 # Context path is /api, so actuator lives under /api/actuator
-HEALTHCHECK --interval=15s \
-    --timeout=5s \
-    --start-period=60s \
+HEALTHCHECK --interval=10s \
+    --timeout=10s \
+    --start-period=180s \
     --retries=3 \
     CMD curl -fsS http://localhost:8080/api/actuator/health || exit 1

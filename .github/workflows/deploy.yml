@@ -265,8 +265,8 @@ jobs:
           # Wait for health check
           ok=""
 
-          # Spring Boot needs up to ~1-2 min on a small droplet (start-period is 60s)
-          for i in $(seq 1 60); do
+          # Spring Boot takes ~2.5 min on the droplet; allow up to ~6 min
+          for i in $(seq 1 120); do
 
             status=$(docker inspect \
               -f '{{.State.Health.Status}}' \
@@ -274,6 +274,13 @@ jobs:
 
             if [ "$status" = "healthy" ]; then
               ok=1
+              break
+            fi
+
+            # Fail fast if the container crashed or was marked unhealthy
+            running=$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)
+            if [ "$running" != "true" ] || [ "$status" = "unhealthy" ]; then
+              echo "Container status: running=$running health=$status"
               break
             fi
 
